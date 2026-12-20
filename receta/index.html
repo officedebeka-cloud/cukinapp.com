@@ -199,8 +199,8 @@
 
   <script>
     // === CONFIGURACIÓN (Rellena estos 3 valores con los de tu Supabase) ===
-    const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
-    const SUPABASE_ANON_KEY = "TU_ANON_PUBLIC_KEY";
+    const SUPABASE_URL = "https://xxgnihpmwdthmnyujomy.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_p37gwsUBBjh34f3-XlavPw_eLD5-3QH";
     const TABLA_RECETAS = "recetas"; // Cambia si tu tabla tiene otro nombre
     // ======================================================================
 
@@ -309,12 +309,11 @@
           encodeURIComponent(recetaId) +
           "&select=*";
 
-        const res = await fetch(endpoint, {
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: "Bearer " + SUPABASE_ANON_KEY
-          }
-        });
+     const res = await fetch(endpoint, {
+  headers: {
+    apikey: SUPABASE_ANON_KEY
+  }
+});
 
         if (!res.ok) {
           throw new Error("Respuesta HTTP " + res.status);
