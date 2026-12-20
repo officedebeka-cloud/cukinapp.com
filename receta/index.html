@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receta en Cukin</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #121212;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 20px;
+    }
+    .brand img { width: 30px; height: 30px; }
+    .badge {
+      background: rgba(241, 90, 36, 0.16);
+      color: #ff6a33;
+      border: 1px solid rgba(241, 90, 36, 0.4);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #1e1e1e;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid #2b2b2b;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .media-box {
+      width: 100%;
+      background: #0d0d0d;
+      position: relative;
+    }
+    .media-box img,
+    .media-box video {
+      width: 100%;
+      max-height: 460px;
+      object-fit: cover;
+      display: block;
+    }
+    .media-box iframe {
+      width: 100%;
+      aspect-ratio: 9 / 16;
+      max-height: 520px;
+      border: 0;
+      display: block;
+    }
+    .thumbs {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      overflow-x: auto;
+      background: #161616;
+    }
+    .thumbs img {
+      width: 64px;
+      height: 64px;
+      object-fit: cover;
+      border-radius: 8px;
+      cursor: pointer;
+      opacity: 0.7;
+      border: 2px solid transparent;
+      flex-shrink: 0;
+    }
+    .thumbs img.active {
+      opacity: 1;
+      border-color: #f15a24;
+    }
+    .content { padding: 22px 20px 24px; }
+    .tipo {
+      display: inline-block;
+      color: #ff6a33;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      line-height: 1.25;
+    }
+    .desc {
+      margin: 0 0 24px;
+      color: #d0d0d0;
+      font-size: 15px;
+      line-height: 1.6;
+      white-space: pre-line;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn-primary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #f15a24;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 16px;
+      padding: 14px 18px;
+      border-radius: 14px;
+    }
+    .btn-secondary {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: #2a2a2a;
+      color: #e0e0e0;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 14px;
+      padding: 12px 18px;
+      border-radius: 14px;
+    }
+    .estado {
+      padding: 48px 24px;
+      text-align: center;
+      color: #aaaaaa;
+    }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid #333333;
+      border-top-color: #f15a24;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="https://cukinapp.com">
+      <img src="/favicon.svg" alt="Cukin" />
+      <span>Cukin</span>
+    </a>
+    <span class="badge">Comunidad Culinaria</span>
+  </header>
+
+  <main class="card">
+    <div id="estado-carga" class="estado">
+      <div class="spinner"></div>
+      <p>Emplatando la receta...</p>
+    </div>
+
+    <div id="estado-error" class="estado hidden">
+      <h2 style="color:#fff;margin-top:0;">No pudimos cargar esta receta</h2>
+      <p id="texto-error">Es posible que ya no exista o que el enlace esté incompleto.</p>
+      <a class="btn-primary" href="https://cukinapp.com" style="margin-top:16px;">Descubrir Cukin</a>
+    </div>
+
+    <article id="vista-receta" class="hidden">
+      <div id="media-box" class="media-box"></div>
+      <div id="thumbs" class="thumbs hidden"></div>
+      <div class="content">
+        <span id="etiqueta-tipo" class="tipo"></span>
+        <h1 id="titulo"></h1>
+        <p id="descripcion" class="desc"></p>
+        <div class="actions">
+          <a id="btn-abrir-app" class="btn-primary" href="#">Abrir en la app Cukin</a>
+          <a class="btn-secondary" href="https://cukinapp.com">Conocer más sobre Cukin</a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <script>
+    // === CONFIGURACIÓN (Rellena estos 3 valores con los de tu Supabase) ===
+    const SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+    const SUPABASE_ANON_KEY = "TU_ANON_PUBLIC_KEY";
+    const TABLA_RECETAS = "recetas"; // Cambia si tu tabla tiene otro nombre
+    // ======================================================================
+
+    const params = new URLSearchParams(window.location.search);
+    const recetaId = params.get("id");
+
+    const elCarga = document.getElementById("estado-carga");
+    const elError = document.getElementById("estado-error");
+    const elTextoError = document.getElementById("texto-error");
+    const elVista = document.getElementById("vista-receta");
+
+    function mostrarError(mensaje) {
+      elCarga.classList.add("hidden");
+      elVista.classList.add("hidden");
+      elTextoError.textContent = mensaje;
+      elError.classList.remove("hidden");
+    }
+
+    function renderizarMedia(rawMedia) {
+      const mediaBox = document.getElementById("media-box");
+      const thumbsBox = document.getElementById("thumbs");
+      mediaBox.innerHTML = "";
+      thumbsBox.innerHTML = "";
+
+      if (!rawMedia) {
+        mediaBox.classList.add("hidden");
+        return;
+      }
+
+      const urls = rawMedia
+        .split(",")
+        .map((u) => u.trim())
+        .filter((u) => u.startsWith("http"));
+
+      if (urls.length === 0) {
+        mediaBox.classList.add("hidden");
+        return;
+      }
+
+      const videoEmbed = urls.find((u) => u.includes("mediadelivery.net/embed"));
+      const videoMp4 = urls.find((u) => /\.mp4(\?|$)/i.test(u));
+      const imagenes = urls.filter(
+        (u) =>
+          !u.includes("mediadelivery.net") &&
+          !/\.(mp4|m3u8|mov)(\?|$)/i.test(u)
+      );
+
+      if (videoEmbed) {
+        const iframe = document.createElement("iframe");
+        iframe.src = videoEmbed;
+        iframe.allowFullscreen = true;
+        mediaBox.appendChild(iframe);
+        return;
+      }
+
+      if (videoMp4) {
+        const video = document.createElement("video");
+        video.src = videoMp4;
+        video.controls = true;
+        video.playsInline = true;
+        if (imagenes[0]) video.poster = imagenes[0];
+        mediaBox.appendChild(video);
+        return;
+      }
+
+      // Foto o carrusel de fotos (o portada de vídeo HLS)
+      const imgPrincipal = document.createElement("img");
+      imgPrincipal.src = imagenes[0] || urls[0];
+      imgPrincipal.alt = "Foto de la receta";
+      mediaBox.appendChild(imgPrincipal);
+
+      if (imagenes.length > 1) {
+        thumbsBox.classList.remove("hidden");
+        imagenes.forEach((url, index) => {
+          const thumb = document.createElement("img");
+          thumb.src = url;
+          thumb.alt = "Miniatura " + (index + 1);
+          if (index === 0) thumb.classList.add("active");
+          thumb.addEventListener("click", () => {
+            imgPrincipal.src = url;
+            thumbsBox.querySelectorAll("img").forEach((t) => t.classList.remove("active"));
+            thumb.classList.add("active");
+          });
+          thumbsBox.appendChild(thumb);
+        });
+      }
+    }
+
+    async function cargarReceta() {
+      if (!recetaId) {
+        mostrarError("Falta el identificador de la receta en el enlace.");
+        return;
+      }
+
+      if (SUPABASE_URL.includes("TU-PROYECTO")) {
+        mostrarError("Falta configurar la URL y la clave anon de Supabase en receta/index.html.");
+        return;
+      }
+
+      try {
+        const endpoint =
+          SUPABASE_URL.replace(/\/$/, "") +
+          "/rest/v1/" +
+          encodeURIComponent(TABLA_RECETAS) +
+          "?id=eq." +
+          encodeURIComponent(recetaId) +
+          "&select=*";
+
+        const res = await fetch(endpoint, {
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: "Bearer " + SUPABASE_ANON_KEY
+          }
+        });
+
+        if (!res.ok) {
+          throw new Error("Respuesta HTTP " + res.status);
+        }
+
+        const datos = await res.json();
+        if (!Array.isArray(datos) || datos.length === 0) {
+          mostrarError("Esta receta no está disponible públicamente o fue eliminada.");
+          return;
+        }
+
+        const r = datos[0];
+        const titulo = r.titulo || r.title || "Receta en Cukin";
+        const descripcion = r.contenido || r.descripcion || r.description || "";
+        const media = r.media_url || r.mediaUrl || r.imagen_url || "";
+        const esReceta = r.es_receta !== false;
+
+        document.title = titulo + " · Cukin";
+        document.getElementById("etiqueta-tipo").textContent = esReceta
+          ? "🍳 Receta"
+          : "📸 Reseña Foodie";
+        document.getElementById("titulo").textContent = titulo;
+        document.getElementById("descripcion").textContent = descripcion;
+        document.getElementById("btn-abrir-app").href =
+          "cukin://receta/" + encodeURIComponent(recetaId);
+
+        renderizarMedia(media);
+
+        elCarga.classList.add("hidden");
+        elVista.classList.remove("hidden");
+      } catch (err) {
+        console.error(err);
+        mostrarError("Hubo un problema al conectar con la cocina de Cukin.");
+      }
+    }
+
+    cargarReceta();
+  </script>
+</body>
+</html>
