@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Receta en Cukin</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -59,11 +60,16 @@
       background: #0d0d0d;
       position: relative;
     }
-    .media-box img,
-    .media-box video {
+    .media-box img {
       width: 100%;
       max-height: 460px;
       object-fit: cover;
+      display: block;
+    }
+    .media-box video {
+      width: 100%;
+      max-height: 520px;
+      background: #000000;
       display: block;
     }
     .media-box iframe {
@@ -198,11 +204,11 @@
   </main>
 
   <script>
-    // === CONFIGURACIÓN (Rellena estos 3 valores con los de tu Supabase) ===
+    // === CONFIGURACIÓN ===
     const SUPABASE_URL = "https://xxgnihpmwdthmnyujomy.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_p37gwsUBBjh34f3-XlavPw_eLD5-3QH";
-    const TABLA_RECETAS = "recetas"; // Cambia si tu tabla tiene otro nombre
-    // ======================================================================
+    const TABLA_RECETAS = "recetas";
+    // =====================
 
     const params = new URLSearchParams(window.location.search);
     const recetaId = params.get("id");
@@ -219,35 +225,61 @@
       elError.classList.remove("hidden");
     }
 
-    function renderizarMedia(rawMedia) {
+    function esUrlValida(u) {
+      return typeof u === "string" && u.trim().startsWith("http");
+    }
+
+    function extraerUrls(valor) {
+      if (!valor) return [];
+      if (Array.isArray(valor)) {
+        return valor
+          .map((u) => (typeof u === "string" ? u.trim() : ""))
+          .filter(esUrlValida);
+      }
+      if (typeof valor === "string") {
+        return valor
+          .split(",")
+          .map((u) => u.trim())
+          .filter(esUrlValida);
+      }
+      return [];
+    }
+
+    function esVideoUrl(url) {
+      return (
+        url.includes("mediadelivery.net") ||
+        /\.(m3u8|mp4|mov|webm)(\?|$)/i.test(url)
+      );
+    }
+
+    function renderizarMedia(receta) {
       const mediaBox = document.getElementById("media-box");
       const thumbsBox = document.getElementById("thumbs");
       mediaBox.innerHTML = "";
       thumbsBox.innerHTML = "";
+      mediaBox.classList.remove("hidden");
+      thumbsBox.classList.add("hidden");
 
-      if (!rawMedia) {
-        mediaBox.classList.add("hidden");
-        return;
-      }
+      const urlsVideoYMedia = [
+        ...extraerUrls(receta.video_url),
+        ...extraerUrls(receta.media_url)
+      ];
+      const urlsPortada = extraerUrls(receta.imagen_portada);
+      const urlsGaleria = extraerUrls(receta.fotos_galeria);
 
-      const urls = rawMedia
-        .split(",")
-        .map((u) => u.trim())
-        .filter((u) => u.startsWith("http"));
+      const videoEmbed = urlsVideoYMedia.find((u) => u.includes("mediadelivery.net/embed"));
+      const videoHls = urlsVideoYMedia.find((u) => /\.m3u8(\?|$)/i.test(u));
+      const videoDirecto = urlsVideoYMedia.find((u) => /\.(mp4|mov|webm)(\?|$)/i.test(u));
 
-      if (urls.length === 0) {
-        mediaBox.classList.add("hidden");
-        return;
-      }
-
-      const videoEmbed = urls.find((u) => u.includes("mediadelivery.net/embed"));
-      const videoMp4 = urls.find((u) => /\.mp4(\?|$)/i.test(u));
-      const imagenes = urls.filter(
-        (u) =>
-          !u.includes("mediadelivery.net") &&
-          !/\.(mp4|m3u8|mov)(\?|$)/i.test(u)
+      const imagenes = Array.from(
+        new Set([
+          ...urlsPortada,
+          ...urlsGaleria,
+          ...urlsVideoYMedia.filter((u) => !esVideoUrl(u))
+        ])
       );
 
+      // 1) Iframe de Bunny Stream
       if (videoEmbed) {
         const iframe = document.createElement("iframe");
         iframe.src = videoEmbed;
@@ -256,47 +288,74 @@
         return;
       }
 
-      if (videoMp4) {
+      // 2) Vídeo HLS (.m3u8) de Bunny Stream con soporte para Android Chrome y Safari
+      if (videoHls) {
         const video = document.createElement("video");
-        video.src = videoMp4;
         video.controls = true;
         video.playsInline = true;
+        video.preload = "metadata";
+        if (imagenes[0]) video.poster = imagenes[0];
+        mediaBox.appendChild(video);
+
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          video.src = videoHls;
+        } else if (window.Hls && window.Hls.isSupported()) {
+          const hls = new Hls();
+          hls.loadSource(videoHls);
+          hls.attachMedia(video);
+        } else if (imagenes[0]) {
+          mediaBox.innerHTML = "";
+          const imgFallback = document.createElement("img");
+          imgFallback.src = imagenes[0];
+          imgFallback.alt = "Portada de la receta";
+          mediaBox.appendChild(imgFallback);
+        }
+        return;
+      }
+
+      // 3) Vídeo MP4 / MOV / WEBM directo
+      if (videoDirecto) {
+        const video = document.createElement("video");
+        video.src = videoDirecto;
+        video.controls = true;
+        video.playsInline = true;
+        video.preload = "metadata";
         if (imagenes[0]) video.poster = imagenes[0];
         mediaBox.appendChild(video);
         return;
       }
 
-      // Foto o carrusel de fotos (o portada de vídeo HLS)
-      const imgPrincipal = document.createElement("img");
-      imgPrincipal.src = imagenes[0] || urls[0];
-      imgPrincipal.alt = "Foto de la receta";
-      mediaBox.appendChild(imgPrincipal);
+      // 4) Foto principal o carrusel de fotos_galeria
+      if (imagenes.length > 0) {
+        const imgPrincipal = document.createElement("img");
+        imgPrincipal.src = imagenes[0];
+        imgPrincipal.alt = "Foto de la receta";
+        mediaBox.appendChild(imgPrincipal);
 
-      if (imagenes.length > 1) {
-        thumbsBox.classList.remove("hidden");
-        imagenes.forEach((url, index) => {
-          const thumb = document.createElement("img");
-          thumb.src = url;
-          thumb.alt = "Miniatura " + (index + 1);
-          if (index === 0) thumb.classList.add("active");
-          thumb.addEventListener("click", () => {
-            imgPrincipal.src = url;
-            thumbsBox.querySelectorAll("img").forEach((t) => t.classList.remove("active"));
-            thumb.classList.add("active");
+        if (imagenes.length > 1) {
+          thumbsBox.classList.remove("hidden");
+          imagenes.forEach((url, index) => {
+            const thumb = document.createElement("img");
+            thumb.src = url;
+            thumb.alt = "Miniatura " + (index + 1);
+            if (index === 0) thumb.classList.add("active");
+            thumb.addEventListener("click", () => {
+              imgPrincipal.src = url;
+              thumbsBox.querySelectorAll("img").forEach((t) => t.classList.remove("active"));
+              thumb.classList.add("active");
+            });
+            thumbsBox.appendChild(thumb);
           });
-          thumbsBox.appendChild(thumb);
-        });
+        }
+        return;
       }
+
+      mediaBox.classList.add("hidden");
     }
 
     async function cargarReceta() {
       if (!recetaId) {
         mostrarError("Falta el identificador de la receta en el enlace.");
-        return;
-      }
-
-      if (SUPABASE_URL.includes("TU-PROYECTO")) {
-        mostrarError("Falta configurar la URL y la clave anon de Supabase en receta/index.html.");
         return;
       }
 
@@ -309,11 +368,11 @@
           encodeURIComponent(recetaId) +
           "&select=*";
 
-     const res = await fetch(endpoint, {
-  headers: {
-    apikey: SUPABASE_ANON_KEY
-  }
-});
+        const res = await fetch(endpoint, {
+          headers: {
+            apikey: SUPABASE_ANON_KEY
+          }
+        });
 
         if (!res.ok) {
           throw new Error("Respuesta HTTP " + res.status);
@@ -327,20 +386,31 @@
 
         const r = datos[0];
         const titulo = r.titulo || r.title || "Receta en Cukin";
-        const descripcion = r.contenido || r.descripcion || r.description || "";
-        const media = r.media_url || r.mediaUrl || r.imagen_url || "";
-        const esReceta = r.es_receta !== false;
+        const descripcion = (r.descripcion || r.contenido || "").trim();
+
+        let etiqueta = "🍳 Receta";
+        if (r.es_hack === true) {
+          etiqueta = "💡 Truco de cocina";
+        } else if (r.es_receta === false) {
+          etiqueta = "📸 Reseña Foodie";
+        }
 
         document.title = titulo + " · Cukin";
-        document.getElementById("etiqueta-tipo").textContent = esReceta
-          ? "🍳 Receta"
-          : "📸 Reseña Foodie";
+        document.getElementById("etiqueta-tipo").textContent = etiqueta;
         document.getElementById("titulo").textContent = titulo;
-        document.getElementById("descripcion").textContent = descripcion;
+
+        const elDesc = document.getElementById("descripcion");
+        if (descripcion) {
+          elDesc.textContent = descripcion;
+          elDesc.classList.remove("hidden");
+        } else {
+          elDesc.classList.add("hidden");
+        }
+
         document.getElementById("btn-abrir-app").href =
           "cukin://receta/" + encodeURIComponent(recetaId);
 
-        renderizarMedia(media);
+        renderizarMedia(r);
 
         elCarga.classList.add("hidden");
         elVista.classList.remove("hidden");
